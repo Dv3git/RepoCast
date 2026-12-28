@@ -15,8 +15,9 @@ RepoCast lee el código de un repositorio público y lo convierte en un **progra
 | 📊 Presentación | [docs/RepoCast-presentacion.pptx](docs/RepoCast-presentacion.pptx) |
 | 🎬 Vídeo explicativo | _TODO: URL de YouTube o Drive_ · [guion](docs/guion-video.md) |
 | 👤 Usuario de prueba | `demo@repocast.app` · contraseña `RepoCast-demo-2026` |
+| 🛠️ Panel de administración | [/admin](https://repocast.82-223-202-30.sslip.io/admin): la cuenta demo entra como **auditor** (todo visible, en modo lectura) |
 
-En la pantalla de entrar hay un botón **"Probar con la cuenta demo"** que la rellena sola.
+En la pantalla de entrar hay un botón **"Probar con la cuenta demo"** que la rellena sola. Con esa misma cuenta, el enlace **Panel** de la cabecera abre el panel de administración en modo lectura.
 
 ![Episodio de RepoCast: reproductor, transcripción sincronizada y mapa de arquitectura](docs/screenshots/05-episodio-mapa.png)
 
@@ -51,8 +52,9 @@ En la pantalla de entrar hay un botón **"Probar con la cuenta demo"** que la re
 6. [Estructura del proyecto](#6-estructura-del-proyecto)
 7. [Despliegue](#7-despliegue)
 8. [Costes, límites y seguridad](#8-costes-límites-y-seguridad)
-9. [Tests y calidad](#9-tests-y-calidad)
-10. [Uso de IA en el proyecto](#10-uso-de-ia-en-el-proyecto)
+9. [Panel de administración](#9-panel-de-administración)
+10. [Tests y calidad](#10-tests-y-calidad)
+11. [Uso de IA en el proyecto](#11-uso-de-ia-en-el-proyecto)
 
 ---
 
@@ -97,6 +99,7 @@ También puede hacer un **podcast de novedades**: eliges dos versiones (tags, ra
 | 📰 **Podcast de novedades** | Compara dos versiones con la API de GitHub. Agrupa los cambios por significado (novedad, arreglo, rompe compatibilidad…) y enseña los diffs. |
 | 🔗 **Compartir y embeber** | Página pública por episodio, reproductor para incrustar con `<iframe>`, insignia SVG para el README, descarga en MP3 y enlaces para redes. |
 | 🔐 **Cuentas** | Registro con email y contraseña, sin confirmación para entrar al momento. Cupo diario por usuario. |
+| 🛠️ **Panel de administración** | Indicadores y gráficas, gestión de episodios y usuarios, costes estimados por paso y por modelo, configuración en caliente (registro, pausa, aviso, límites, modelo de IA, presupuesto, tarifas), auditoría de cada cambio, estado de los servicios y exportación a CSV. Roles de administrador y auditor. Ver la [sección 9](#9-panel-de-administración). |
 | ♻️ **Caché inteligente** | Si alguien pide un repositorio, commit y ajustes ya generados, recibe el episodio existente sin gastar. El análisis se reutiliza entre estilos y duraciones del mismo commit. |
 
 ---
@@ -156,10 +159,14 @@ Ventajas de este diseño:
 - `analyses`: el análisis de Claude por repositorio, commit e idioma, y sus extras (diagrama de flujo y glosario). Se reutiliza entre episodios.
 - `episodes`: cada podcast con sus ajustes, estado, guion con tiempos, capítulos, ruta del MP3 y forma de onda.
 - `notes`: notas y marcadores de cada usuario en un segundo de un episodio. Son privadas.
-- `usage_events`: registro para los cupos diarios.
+- `usage_events`: registro para los cupos diarios. Cada pregunta al chat guarda además a qué episodio iba y los tokens que gastó.
+- `profiles`: rol de cada usuario (`user`, `auditor`, `admin`), bloqueo con motivo, cupos propios y nota interna.
+- `app_settings`: la configuración editable desde el panel, como un documento JSON validado con Zod.
+- `audit_log`: registro de auditoría de todo lo que se cambia desde el panel (quién, qué, cuándo y el antes y el después).
+- `admin_daily_activity(días)`: función SQL que agrupa por día (hora de Madrid) los episodios, fallos, preguntas al chat y altas para las gráficas.
 - Buckets de Storage: `podcasts` (público, MP3) y `snapshots` (privado, código descargado).
 
-Esquema completo en [supabase/migrations/001_schema.sql](supabase/migrations/001_schema.sql). Los permisos están en [002_grants.sql](supabase/migrations/002_grants.sql): los proyectos nuevos de Supabase ya no conceden acceso automático a las tablas creadas por SQL, así que se da solo al rol del servidor (`service_role`). [003_extras_notes.sql](supabase/migrations/003_extras_notes.sql) añade capítulos, extras y notas.
+Esquema completo en [supabase/migrations/001_schema.sql](supabase/migrations/001_schema.sql). Los permisos están en [002_grants.sql](supabase/migrations/002_grants.sql): los proyectos nuevos de Supabase ya no conceden acceso automático a las tablas creadas por SQL, así que se da solo al rol del servidor (`service_role`). [003_extras_notes.sql](supabase/migrations/003_extras_notes.sql) añade capítulos, extras y notas, y [004_admin.sql](supabase/migrations/004_admin.sql), todo lo del panel de administración.
 
 ---
 
@@ -188,21 +195,24 @@ npm run check-keys              # comprueba que cada clave funciona, sin mostrar
 npm run db:migrate
 npm run db:seed                 # crea la cuenta demo
 
-# 3. Arrancar
+# 3. (Opcional) Primer administrador del panel
+npm run admin -- crear tu@email.com
+
+# 4. Arrancar
 npm run dev                     # http://localhost:3000
 ```
 
 | Variable | Para qué |
 |---|---|
 | `ANTHROPIC_API_KEY` | Claude: análisis, guion y chat |
-| `CLAUDE_MODEL` | Opcional. Por defecto `claude-haiku-5-5`; también `claude-sonnet-5-5` o `claude-opus-5-5` |
+| `CLAUDE_MODEL` | Opcional. Modelo inicial (`claude-haiku-5-5`). Después se cambia desde el panel |
 | `GEMINI_API_KEY` | Voces del podcast |
 | `GITHUB_TOKEN` | Leer repositorios (5.000 peticiones/hora en vez de 60) |
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Sesión del usuario |
 | `SUPABASE_SECRET_KEY` | Acceso del servidor a la base de datos y Storage |
 | `SUPABASE_DB_URL` | Solo para `npm run db:migrate` (cadena *Session pooler*) |
 | `NEXT_PUBLIC_SITE_URL` | URL pública. Se usa en los metadatos y Open Graph |
-| `LIMIT_EPISODES_PER_DAY`, `LIMIT_CHAT_PER_DAY`, `LIMIT_EPISODES_GLOBAL_PER_DAY` | Opcionales. Cupos (por defecto 3, 30 y 60) |
+| `LIMIT_EPISODES_PER_DAY`, `LIMIT_CHAT_PER_DAY`, `LIMIT_EPISODES_GLOBAL_PER_DAY` | Opcionales. Cupos iniciales (3, 30 y 60). Después se cambian desde el panel |
 
 ### Scripts
 
@@ -212,8 +222,10 @@ npm run dev                     # http://localhost:3000
 | `npm test` | Tests con Vitest |
 | `npm run typecheck` / `lint` | TypeScript y ESLint |
 | `npm run check-keys` | Verifica las claves de `.env.local` |
-| `npm run db:migrate` / `db:seed` | Crea el esquema y la cuenta demo |
+| `npm run db:migrate` / `db:seed` | Crea el esquema y la cuenta demo (con rol auditor) |
+| `npm run admin -- crear <email>` | Crea el primer administrador (o da ese rol a una cuenta) e imprime su contraseña. También `rol <email> <user\|auditor\|admin>` y `lista` |
 | `npm run e2e` | Prueba E2E en Chrome (con la app arrancada) y capturas en `docs/screenshots/` |
+| `npm run e2e:admin` | Prueba E2E del panel de administración (necesita `ADMIN_EMAIL` y `ADMIN_PASSWORD`) |
 | `npm run gallery` | Genera los episodios de ejemplo de la galería con la cuenta demo |
 | `npm run backfill` | Añade capítulos, diagrama de flujo y glosario a episodios generados antes de que existieran |
 
@@ -232,14 +244,18 @@ npm run dev                     # http://localhost:3000
 │   │   │   ├── mis-podcasts/        # Episodios del usuario y cupos
 │   │   │   └── (auth)/              # Entrar, registro y server actions
 │   │   ├── (print)/e/[slug]/guia/   # Guía escrita imprimible (sin cabecera)
+│   │   ├── admin/                   # Panel: resumen, episodios, usuarios, costes, configuración,
+│   │   │                            # auditoría y sistema (cada página comprueba el rol)
 │   │   ├── embed/[slug]/            # Reproductor para <iframe>
 │   │   ├── api/
 │   │   │   ├── episodes/            # Crear, estado, avanzar, reintentar, chat, ficheros, reproducciones,
 │   │   │   │                        # extras (flujo y glosario), notas y guía en Markdown
+│   │   │   ├── admin/export/        # Exportaciones CSV del panel
 │   │   │   ├── github/refs/         # Ramas y tags para el podcast de novedades
 │   │   │   └── badge/[slug]/        # Insignia SVG
 │   │   └── auth/salir/              # Cerrar sesión
 │   ├── components/
+│   │   ├── admin/                   # Piezas del panel: tablas, gráficas SVG, formularios y acciones
 │   │   └── episode/                 # Reproductor, transcripción, mapa, visita, chat, compartir…
 │   ├── lib/
 │   │   ├── pipeline.ts              # Máquina de estados del episodio (un paso por llamada)
@@ -251,7 +267,13 @@ npm run dev                     # http://localhost:3000
 │   │   ├── tts.ts / audio.ts        # Gemini TTS, WAV, MP3, tiempos y forma de onda
 │   │   ├── github.ts / snapshot.ts  # Lectura del repositorio y snapshot para Claude
 │   │   ├── select-files.ts          # Qué ficheros leer (puntuación + presupuesto)
-│   │   ├── episodes.ts / quota.ts   # Datos, caché de episodios y cupos diarios
+│   │   ├── episodes.ts / quota.ts   # Datos, caché de episodios, cupos, bloqueos y pausas
+│   │   ├── admin/                   # Consultas, acciones (server actions) y comprobaciones del panel
+│   │   ├── settings*.ts             # Configuración: esquema Zod con valores por defecto y caché
+│   │   ├── profiles.ts / audit.ts   # Roles y control de acceso · registro de auditoría
+│   │   ├── costs.ts / spend.ts      # Coste por tokens y segundos de audio · gasto del mes
+│   │   ├── privacy.ts / csv.ts      # Emails enmascarados para el auditor · CSV para Excel
+│   │   ├── provider-status.ts       # Último error real de Claude, Gemini y GitHub
 │   │   └── supabase/server.ts       # Clientes de Supabase (sesión y servidor)
 │   └── proxy.ts                     # Refresca la sesión en cada navegación
 ├── supabase/migrations/             # Esquema SQL
@@ -276,7 +298,7 @@ bash scripts/deploy.sh --env   # primera vez: crea el .env del servidor a partir
 bash scripts/deploy.sh         # cada cambio: sube el código y reconstruye
 ```
 
-El `.env` del servidor lleva las variables de la tabla anterior salvo `SUPABASE_DB_URL`, que solo usan las migraciones, y `NEXT_PUBLIC_SITE_URL` apunta a la URL pública. Las tablas y la cuenta demo se crean una sola vez desde local con `npm run db:migrate` y `npm run db:seed`.
+El `.env` del servidor lleva las variables de la tabla anterior salvo `SUPABASE_DB_URL`, que solo usan las migraciones, y `NEXT_PUBLIC_SITE_URL` apunta a la URL pública. Las tablas, la cuenta demo y el primer administrador se crean una sola vez desde local con `npm run db:migrate`, `npm run db:seed` y `npm run admin -- crear <email>`. Para cambiar solo una clave (por ejemplo, la de Claude) basta con editar `.env.local` y ejecutar `bash scripts/deploy.sh --env`.
 
 Como el pipeline va por pasos cortos (cada uno es una petición), también funcionaría en plataformas *serverless* como Vercel: las rutas largas declaran `maxDuration`.
 
@@ -298,10 +320,13 @@ Como el pipeline va por pasos cortos (cada uno es una petición), también funci
 - Pedir **otro estilo o duración del mismo commit** reutiliza el análisis y cuesta unos 0,04 $.
 - **Repetir un episodio ya existente** cuesta 0.
 - **En el chat**, el contexto del repositorio va en la caché de prompts de Claude: la primera pregunta paga el contexto y las siguientes lo leen de caché a una décima parte del precio.
-- Con `CLAUDE_MODEL` se puede subir la calidad del análisis: Sonnet 5.5 (~0,22 $ por repositorio) u Opus 5.5 (~0,45 $).
+- Desde el panel se puede subir la calidad del análisis: con Sonnet 5.6 un repositorio nuevo cuesta unos 0,48 $ y con Opus 5.6, unos 0,92 $ (voces incluidas).
+- El panel calcula el coste real estimado de cada paso con los tokens que devuelve Claude y los segundos de audio, y lo compara con un **presupuesto mensual**.
 
 ### Límites para proteger el saldo
-- **3 podcasts nuevos al día por usuario**, **30 preguntas al chat** y **60 podcasts nuevos al día en total**. Configurable por variables de entorno.
+- **3 podcasts nuevos al día por usuario**, **30 preguntas al chat** y **60 podcasts nuevos al día en total**. Se cambian en caliente desde el panel, y cada usuario puede tener un cupo propio.
+- **Presupuesto mensual** (20 $ por defecto): avisa al 80 % y, si se quiere, pausa los podcasts nuevos al llegar al 100 %.
+- Si Claude falla antes de responder en el chat, la pregunta no cuenta para el cupo.
 - Gemini usa dos modelos de voz con cupos independientes y cambia de uno a otro si uno se agota.
 - Los proveedores tienen topes de gasto: prepago en Claude y límite de inversión en Google Cloud.
 
@@ -314,13 +339,63 @@ Como el pipeline va por pasos cortos (cada uno es una petición), también funci
 - El HTML de Shiki se genera en el servidor a partir de texto escapado. El markdown del chat se convierte en componentes de React, nunca en HTML.
 - **Cabeceras de seguridad**: `X-Frame-Options`/`frame-ancestors` (salvo en `/embed`), `nosniff`, `Referrer-Policy`, `Permissions-Policy` y HSTS.
 - Solo se analizan **repositorios públicos**.
+- **Panel de administración**: cada página y cada acción del servidor comprueban el rol (no basta con esconder botones). Los auditores ven los emails enmascarados, también en los CSV. Las acciones peligrosas piden escribir el nombre de lo que se borra, no se puede quitar el último administrador ni cambiarse el rol a uno mismo, y todo queda en la auditoría. Los CSV neutralizan fórmulas (inyección de CSV). El panel no se indexa (`noindex`).
 
 ---
 
-## 9. Tests y calidad
+## 9. Panel de administración
+
+En [/admin](https://repocast.82-223-202-30.sslip.io/admin). Para entrar hace falta una cuenta con rol de **administrador** o de **auditor**. La cuenta demo es auditora, así que el tribunal puede recorrer todo el panel sin riesgo de cambiar nada.
+
+| Rol | Qué puede hacer |
+|---|---|
+| **Usuario** | Usar la aplicación dentro de su cupo. No ve el panel. |
+| **Auditor** | Ver todo el panel en modo lectura. Los emails de los usuarios aparecen enmascarados (`an•@g••••.com`), también en las exportaciones. |
+| **Administrador** | Todo: gestionar episodios y usuarios, cambiar la configuración y exportar. |
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/20-admin-resumen.png" alt="Resumen del panel"></td>
+    <td><img src="docs/screenshots/25-admin-costes.png" alt="Uso y costes"></td>
+  </tr>
+  <tr>
+    <td align="center">Resumen</td>
+    <td align="center">Uso y costes</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/26-admin-configuracion.png" alt="Configuración"></td>
+    <td><img src="docs/screenshots/28-admin-sistema.png" alt="Estado del sistema"></td>
+  </tr>
+  <tr>
+    <td align="center">Configuración</td>
+    <td align="center">Sistema</td>
+  </tr>
+</table>
+
+| Sección | Qué incluye |
+|---|---|
+| 📊 **Resumen** | Usuarios, episodios, reproducciones y cupo global del día. Gráfica de actividad de 30 días, gasto del mes frente al presupuesto, reparto por idioma, estilo, duración y tipo, los más escuchados, lo que se está generando, los fallos y los últimos cambios. Avisos destacados si algo está en pausa, se acerca el presupuesto o un proveedor falla. |
+| 🎙️ **Episodios** | Búsqueda, filtros (estado, tipo, visibilidad) y orden por fecha, escuchas o coste. Destacar en la galería, ocultar (deja de verse en la galería y su enlace da 404 salvo a su autor y al equipo) y reintentar los fallidos. La ficha de cada uno muestra el error, el coste por pasos, los modelos usados, el chat, las notas y su historial. Borrado con confirmación escrita (quita también el MP3). |
+| 👥 **Usuarios** | Alta, último acceso, podcasts y uso de hoy. En la ficha: cambiar el rol, bloquear con un motivo (también se bloquea el inicio de sesión en Supabase Auth), cupo propio, liberar el cupo de hoy, nota interna y borrar la cuenta (sus episodios públicos se conservan). |
+| 💶 **Uso y costes** | Gasto de 7, 30 o 90 días por día y por paso (análisis, guion, capítulos, flujo y glosario, voces y chat), tokens por modelo, minutos de audio y los episodios más caros. |
+| ⚙️ **Configuración** | Abrir o cerrar el registro, pausar la creación de podcasts con un mensaje, activar el chat, un aviso para toda la web, los límites diarios, el **modelo de Claude** (Haiku 5.5, Sonnet 5.6 u Opus 5.6, con el coste estimado de cada uno), qué idiomas, duraciones y estilos se ofrecen, el presupuesto mensual y las tarifas. Avisa de los cambios sin guardar y se puede volver a los valores de fábrica. |
+| 📜 **Auditoría** | Cada cambio hecho desde el panel con quién, cuándo y el antes y el después de cada ajuste. |
+| 🩺 **Sistema** | Comprobación en vivo de la base de datos, las migraciones, el almacenamiento, la autenticación, Claude, Gemini y GitHub (cupo de peticiones), sin gastar tokens. Como eso no detecta, por ejemplo, que la cuenta de Anthropic se haya quedado sin saldo, también enseña el **último error real** de cada proveedor. Datos del servidor y qué variables de entorno están definidas (nunca sus valores). |
+
+Todas las listas se exportan a **CSV** preparado para Excel en español (`;`, coma decimal y UTF-8).
+
+**Cómo está hecho:**
+- **Control de acceso en el servidor.** Cada página pasa por `StaffGate`, que comprueba la sesión y el rol antes de consultar nada, y cada *server action* vuelve a comprobarlo con `requireAdmin()`. Esconder un botón no basta, y la prueba E2E verifica que el auditor no tiene ningún botón activo.
+- **Configuración en caliente.** Se guarda como un documento JSON que valida un esquema de Zod con valores por defecto. Un documento antiguo o incompleto nunca rompe la app: lo que falte se rellena. Se lee con una caché en memoria de 15 s que se invalida al guardar, así que los cambios se aplican al momento. Las opciones desactivadas tampoco se aceptan si alguien llama a la API directamente.
+- **Costes medidos, no supuestos.** Cada paso guarda los tokens que devuelve Claude (con el modelo) y los segundos de audio. El panel los multiplica por las tarifas configurables, incluido el recargo de Haiku 5.5 por encima de 100.000 tokens de prompt.
+- **Primer administrador** desde la terminal: `npm run admin -- crear tu@email.com` crea la cuenta con una contraseña aleatoria. A partir de ahí, los roles se gestionan desde el propio panel.
+
+---
+
+## 10. Tests y calidad
 
 ```bash
-npm test          # 61 tests de Vitest
+npm test          # 104 tests de Vitest
 npm run typecheck # TypeScript estricto
 npm run lint      # ESLint (reglas de Next.js y React Hooks)
 npm run e2e       # Prueba E2E en Chrome contra http://localhost:3000
@@ -335,6 +410,11 @@ Qué cubren los tests:
 - **Capítulos y enlaces:** limpieza de lo que devuelve Claude, capítulo activo y todas las formas de `?t=` (`95`, `1:35`, `1m35s`).
 - **Diagrama de flujo:** participantes repetidos o sin uso, pasos rotos, rutas inventadas, ids válidos y Mermaid sin caracteres que lo rompan.
 - **Guía escrita:** secciones, enlaces a GitHub en el commit exacto, tablas escapadas, notas ordenadas y versión en inglés.
+- **Configuración del panel:** valores por defecto, documentos parciales o inválidos, opciones vacías, modelos no permitidos y el cálculo de diferencias para la auditoría.
+- **Costes:** tarifas por modelo, caché, contexto largo de Haiku, episodios sin modelo guardado, voces, presupuesto y formato español de los importes (`1.234,50 $`).
+- **Privacidad y CSV:** emails enmascarados (también dentro de textos), separador y decimales para Excel y fórmulas neutralizadas.
+- **Fechas:** inicio del mes en Madrid aunque haya cambio de hora, días de Madrid frente a UTC y tiempos relativos.
+- **Errores de proveedores:** mensaje legible, cuáles bloquean (saldo, clave) y a qué proveedor culpar.
 
 La **prueba E2E** ([scripts/e2e.mts](scripts/e2e.mts)) usa Playwright con el Chrome instalado y recorre la app como un usuario:
 1. Registro de una cuenta nueva y cierre de sesión.
@@ -347,11 +427,19 @@ La **prueba E2E** ([scripts/e2e.mts](scripts/e2e.mts)) usa Playwright con el Chr
 
 Por el camino guarda las capturas de [docs/screenshots/](docs/screenshots/).
 
+La **prueba E2E del panel** ([scripts/e2e-admin.mts](scripts/e2e-admin.mts)) hace 31 comprobaciones:
+1. Sin sesión, `/admin` lleva a entrar y la exportación responde 403. Un usuario normal ve «Acceso restringido».
+2. Como administrador recorre las siete secciones, destaca y quita un episodio, pone un cupo propio y bloquea a un usuario, activa un aviso, comprueba que sale en la portada y lo quita.
+3. Comprueba que todo queda en la auditoría, que todos los servicios responden y que los cuatro CSV se descargan.
+4. Como auditor (cuenta demo) verifica el modo lectura: ningún botón activo, emails enmascarados en pantalla y en el CSV, y la configuración bloqueada.
+5. Revisa las siete secciones en un móvil, sin scroll horizontal.
+6. Borra el usuario de prueba desde el panel, con su diálogo de confirmación.
+
 Además hay dos **pruebas de humo** contra las APIs reales: `scripts/smoke-pipeline.mts` (GitHub → Claude → Gemini) y `scripts/smoke-tts.mts` (solo voces).
 
 ---
 
-## 10. Uso de IA en el proyecto
+## 11. Uso de IA en el proyecto
 
 **Dentro del producto:**
 - **Claude Haiku 5.5** analiza la arquitectura, escribe el guion, lo divide en capítulos, dibuja el flujo principal, redacta el glosario y responde en el chat. Usa salidas estructuradas (JSON Schema a partir de Zod), *effort* adaptado a cada tarea (medio para análisis y guion, bajo para el chat) y caché de prompts. Con Sonnet u Opus añade además fallback automático en el servidor.

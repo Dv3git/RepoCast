@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { getSettings } from '@/lib/settings';
 import { createAuthClient } from '@/lib/supabase/server';
 
 export interface AuthState {
@@ -32,6 +33,9 @@ export async function signIn(_prev: AuthState, formData: FormData): Promise<Auth
 
 export async function signUp(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const { email, password } = credentials(formData);
+  if (!(await getSettings()).access.registrationOpen) {
+    return { error: 'El registro de cuentas nuevas está cerrado ahora mismo. Puedes entrar con la cuenta demo.', email };
+  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Ese email no parece válido.', email };
   if (password.length < 8) return { error: 'La contraseña debe tener al menos 8 caracteres.', email };
   const supabase = await createAuthClient();

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { EpisodeView } from '@/components/episode/EpisodeView';
 import { getEpisodeBySlug, getEpisodeInternals, toPublic } from '@/lib/episodes';
+import { getProfile, isStaffRole } from '@/lib/profiles';
 import { getCurrentUser } from '@/lib/supabase/server';
 
 export async function generateMetadata({ params }: PageProps<'/e/[slug]'>): Promise<Metadata> {
@@ -16,17 +17,31 @@ export async function generateMetadata({ params }: PageProps<'/e/[slug]'>): Prom
 
 async function Episode({ params }: { params: PageProps<'/e/[slug]'>['params'] }) {
   const { slug } = await params;
-  const [episode, user] = await Promise.all([getEpisodeBySlug(slug), getCurrentUser()]);
+  const [episode, user] = await Promise.all([getEpisodeBySlug(slug, { includeHidden: true }), getCurrentUser()]);
   if (!episode) notFound();
+  // Un episodio oculto desde el panel solo lo ven su autor y el equipo de administración.
+  if (episode.hidden) {
+    const allowed = user && (user.id === episode.user_id || isStaffRole((await getProfile(user.id)).role));
+    if (!allowed) notFound();
+  }
   const { analysis, extras } = await getEpisodeInternals(episode.id);
   return (
-    <EpisodeView
+    <>
+      {episode.hidden && (
+        <div className="mx-auto mt-6 max-w-6xl px-4">
+          <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            Este episodio está oculto: no aparece en la galería y su enlace no funciona para nadie más.
+          </p>
+        </div>
+      )}
+      <EpisodeView
       key={`${episode.id}-${episode.status}`}
       initial={toPublic(episode, user?.id ?? null)}
       analysis={analysis}
       initialExtras={extras}
       signedIn={user !== null}
     />
+    </>
   );
 }
 

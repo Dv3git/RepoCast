@@ -1,12 +1,12 @@
 # Guion del vídeo de RepoCast
 
-Duración objetivo: **unos 7 minutos**. El enunciado obliga a grabar la pantalla mientras se explica; mostrar la cara es opcional.
+Duración objetivo: **unos 8 minutos**. El enunciado obliga a grabar la pantalla mientras se explica; mostrar la cara es opcional.
 
 ## Antes de grabar
 
 - [ ] App desplegada abierta en Chrome a pantalla completa y sin otras pestañas. Zoom al 110 % para que el texto se lea en el vídeo.
 - [ ] Sesión cerrada (para enseñar el login) y la presentación abierta en otra ventana.
-- [ ] Cupo libre en la cuenta demo (3 podcasts al día).
+- [ ] Cupo libre en la cuenta demo (3 podcasts al día) y **saldo en la cuenta de Anthropic** (en el panel, *Sistema* avisa si Claude falla por falta de saldo).
 - [ ] Un repositorio preparado para generar en directo que **no** esté ya en la galería, por ejemplo `https://github.com/pmndrs/jotai` o `https://github.com/tj/commander.js`. Tarda alrededor de un minuto: mientras se genera se habla del pipeline (bloque 4).
 - [ ] Notificaciones del sistema desactivadas y el volumen del ordenador grabándose, para que se oiga el podcast.
 - [ ] Herramienta: OBS Studio o la grabadora de Windows (Win + Alt + R). Sube el vídeo a YouTube como "No listado" y pon el enlace en el README.
@@ -43,7 +43,7 @@ Duración objetivo: **unos 7 minutos**. El enunciado obliga a grabar la pantalla
 
 ## 4. Mientras se genera: cómo funciona · 2:15-3:30
 
-**Pantalla:** la pantalla de progreso. Si va rápido, alterna con la diapositiva 9 (*Cómo se fabrica un episodio*).
+**Pantalla:** la pantalla de progreso. Si va rápido, alterna con la diapositiva 10 (*Cómo se fabrica un episodio*).
 
 > Ahora mismo están pasando cuatro cosas, y cada una es una petición independiente al servidor:
 >
@@ -90,9 +90,21 @@ Duración objetivo: **unos 7 minutos**. El enunciado obliga a grabar la pantalla
 
 > Y si prefiero leer, todo el episodio se convierte en una guía: arquitectura, flujo, visita guiada con el código, glosario y mis notas. Se imprime, se guarda en PDF o se descarga en Markdown.
 
-## 6. Técnica y calidad · 5:30-6:30
+## 5b. Panel de administración · 5:30-6:30
 
-**Pantalla:** diapositivas 8 (arquitectura), 10 (stack) y 11 (costes y seguridad). Opcional: el código en VS Code (`src/lib/pipeline.ts` y `src/lib/claude.ts`).
+**Acción:** con la sesión de la cuenta demo, pulsa **Panel** en la cabecera.
+
+> Detrás hay un panel de administración completo. La cuenta demo tiene el rol de **auditor**: lo ve todo, pero en modo lectura y con los emails de los usuarios enmascarados. Así se puede corregir sin riesgo.
+
+**Pantalla:** *Resumen* → *Uso y costes* (90 días) → *Configuración* → *Auditoría* → *Sistema*. Si vas justo de tiempo, basta con la diapositiva 8.
+
+> El resumen enseña la actividad, el gasto del mes frente al presupuesto y avisos si algo va mal. Los costes no son una suposición: cada paso guarda los tokens que devuelve Claude y los segundos de audio, y aquí se ven por día, por paso y por modelo.
+>
+> En configuración el administrador cambia en caliente el registro, el chat, la creación de podcasts, un aviso para toda la web, los límites, el modelo de Claude y un presupuesto mensual que puede pausar la generación. Cada cambio queda en la auditoría con el antes y el después, y en *Sistema* se comprueban en vivo todos los servicios.
+
+## 6. Técnica y calidad · 6:30-7:30
+
+**Pantalla:** diapositivas 9 (arquitectura), 11 (stack) y 12 (costes y seguridad). Opcional: el código en VS Code (`src/lib/pipeline.ts` y `src/lib/claude.ts`).
 
 > Por dentro es una aplicación **Next.js 16** con React 19 y TypeScript. Usa Cache Components para que las páginas sirvan al instante una parte estática y el resto llegue en streaming. **Supabase** se encarga de los usuarios, la base de datos y los audios.
 >
@@ -105,9 +117,9 @@ Duración objetivo: **unos 7 minutos**. El enunciado obliga a grabar la pantalla
 >
 > En cuanto a pruebas, hay tests unitarios con Vitest y una prueba de extremo a extremo con Playwright que recorre toda la aplicación en Chrome.
 
-## 7. IA en el desarrollo y cierre · 6:30-7:15
+## 7. IA en el desarrollo y cierre · 7:30-8:15
 
-**Pantalla:** diapositiva 12 y después la 13 (cierre).
+**Pantalla:** diapositiva 13 y después la 14 (cierre).
 
 > La IA está en el producto, pero también ha sido mi herramienta de trabajo. He desarrollado con **Claude Code** como compañero de programación, contrastando siempre con la documentación oficial (Next.js 16 tiene muchos cambios) y validando cada integración con pruebas reales contra las APIs.
 >
@@ -120,5 +132,5 @@ Duración objetivo: **unos 7 minutos**. El enunciado obliga a grabar la pantalla
 ## Consejos
 
 - Si la generación en directo tarda o falla, corta y enseña un episodio de la galería: el mensaje es el mismo.
-- Habla con calma: 7 minutos es poco, pero sobra si no te paras en detalles.
+- Habla con calma: 8 minutos es poco, pero sobra si no te paras en detalles.
 - Revisa el vídeo antes de subirlo: el audio del podcast tiene que oírse.

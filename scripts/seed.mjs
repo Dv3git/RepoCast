@@ -28,3 +28,10 @@ if (existing) {
   if (error) throw error;
   console.log(`✅ Cuenta demo creada: ${DEMO.email}`);
 }
+
+// La cuenta demo es «auditor»: puede ver el panel de administración en modo lectura
+// (para la corrección), sin poder cambiar nada y con los emails de los usuarios enmascarados.
+const { data: again } = await supabase.auth.admin.listUsers({ perPage: 1000 });
+const demo = again.users.find((u) => u.email === DEMO.email);
+const { error: roleError } = await supabase.from('profiles').upsert({ user_id: demo.id, role: 'auditor' }, { onConflict: 'user_id' });
+console.log(roleError ? `⚠️  No pude darle el rol de auditor (¿falta npm run db:migrate?): ${roleError.message}` : '✅ Cuenta demo con rol auditor (panel en modo lectura)');

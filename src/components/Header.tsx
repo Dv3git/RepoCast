@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { Logo } from '@/components/Logo';
+import { SiteBanner } from '@/components/SiteBanner';
+import { getProfile, isStaffRole } from '@/lib/profiles';
 import { getCurrentUser } from '@/lib/supabase/server';
 
 async function UserMenu() {
@@ -17,8 +19,14 @@ async function UserMenu() {
       </div>
     );
   }
+  const staff = isStaffRole((await getProfile(user.id)).role);
   return (
     <div className="flex items-center gap-2">
+      {staff && (
+        <Link href="/admin" className="focus-ring hidden rounded-lg px-3 py-2 text-sm text-ink-300 hover:text-white sm:block">
+          Panel
+        </Link>
+      )}
       <Link href="/mis-podcasts" className="focus-ring hidden rounded-lg px-3 py-2 text-sm text-ink-300 hover:text-white sm:block">
         Mis podcasts
       </Link>
@@ -40,6 +48,10 @@ async function UserMenu() {
 
 export function Header() {
   return (
+    <>
+    <Suspense fallback={null}>
+      <SiteBanner />
+    </Suspense>
     <header className="sticky top-0 z-40 border-b border-ink-800/80 bg-ink-950/75 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <div className="flex items-center gap-6">
@@ -60,6 +72,7 @@ export function Header() {
         </Suspense>
       </div>
     </header>
+    </>
   );
 }
 

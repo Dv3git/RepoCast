@@ -36,6 +36,7 @@ type EpisodeRow = {
   chapters: Json | null;
   usage: Json;
   featured: boolean;
+  hidden: boolean;
   plays: number;
   created_at: string;
   updated_at: string;
@@ -60,6 +61,40 @@ type UsageEventRow = {
   id: number;
   user_id: string;
   kind: string;
+  episode_id: string | null;
+  meta: Json | null;
+  created_at: string;
+};
+
+type ProfileRow = {
+  user_id: string;
+  role: string;
+  blocked: boolean;
+  blocked_reason: string | null;
+  blocked_at: string | null;
+  episodes_per_day: number | null;
+  chat_per_day: number | null;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type AppSettingRow = {
+  key: string;
+  value: Json;
+  updated_at: string;
+  updated_by: string | null;
+};
+
+type AuditLogRow = {
+  id: number;
+  actor_id: string | null;
+  actor_email: string;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  summary: string;
+  details: Json;
   created_at: string;
 };
 
@@ -103,6 +138,7 @@ export type Database = {
           | 'chapters'
           | 'usage'
           | 'featured'
+          | 'hidden'
           | 'plays'
           | 'created_at'
           | 'updated_at'
@@ -124,14 +160,39 @@ export type Database = {
       };
       usage_events: {
         Row: UsageEventRow;
-        Insert: Optional<UsageEventRow, 'id' | 'created_at'>;
+        Insert: Optional<UsageEventRow, 'id' | 'episode_id' | 'meta' | 'created_at'>;
         Update: Partial<UsageEventRow>;
+        Relationships: [];
+      };
+      profiles: {
+        Row: ProfileRow;
+        Insert: Optional<
+          ProfileRow,
+          'role' | 'blocked' | 'blocked_reason' | 'blocked_at' | 'episodes_per_day' | 'chat_per_day' | 'note' | 'created_at' | 'updated_at'
+        >;
+        Update: Partial<ProfileRow>;
+        Relationships: [];
+      };
+      app_settings: {
+        Row: AppSettingRow;
+        Insert: Optional<AppSettingRow, 'updated_at' | 'updated_by'>;
+        Update: Partial<AppSettingRow>;
+        Relationships: [];
+      };
+      audit_log: {
+        Row: AuditLogRow;
+        Insert: Optional<AuditLogRow, 'id' | 'actor_id' | 'target_id' | 'details' | 'created_at'>;
+        Update: Partial<AuditLogRow>;
         Relationships: [];
       };
     };
     Views: Record<never, never>;
     Functions: {
       increment_plays: { Args: { episode_slug: string }; Returns: undefined };
+      admin_daily_activity: {
+        Args: { p_days?: number };
+        Returns: { day: string; episodes: number; ready: number; failed: number; chats: number; signups: number }[];
+      };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

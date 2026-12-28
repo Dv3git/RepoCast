@@ -29,10 +29,3 @@ export const env = {
     return required('SUPABASE_SECRET_KEY');
   },
 };
-
-/** Límites de uso para proteger el saldo de las APIs en la demo pública. */
-export const LIMITS = {
-  episodesPerUserPerDay: Number(process.env.LIMIT_EPISODES_PER_DAY || 3),
-  chatMessagesPerUserPerDay: Number(process.env.LIMIT_CHAT_PER_DAY || 30),
-  episodesGlobalPerDay: Number(process.env.LIMIT_EPISODES_GLOBAL_PER_DAY || 60),
-};

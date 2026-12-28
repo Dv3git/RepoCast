@@ -3,7 +3,9 @@ import { z } from 'zod/v4';
 import { apiError, unauthorized } from '@/lib/api';
 import { chatStream } from '@/lib/claude';
 import { getEpisodeById, getEpisodeInternals, InputError } from '@/lib/episodes';
-import { assertQuota, recordUsage } from '@/lib/quota';
+import { recordProviderError, recordProviderOk } from '@/lib/provider-status';
+import { assertQuota, recordUsage, recordUsageMeta, refundUsage } from '@/lib/quota';
+import { activeModel } from '@/lib/settings';
 import { loadSnapshot } from '@/lib/snapshot';
 import { getCurrentUser } from '@/lib/supabase/server';
 
@@ -34,9 +36,9 @@ export async function POST(request: Request, ctx: RouteContext<'/api/episodes/[i
     if (!snapshotPath || !analysis) throw new InputError('El chat estará disponible cuando termine el análisis.');
 
     await assertQuota(user.id, 'chat');
-    await recordUsage(user.id, 'chat');
-    const snapshot = await loadSnapshot(snapshotPath);
-    const stream = chatStream(snapshot, analysis, episode.language, messages);
+    const usageId = await recordUsage(user.id, 'chat', episode.id);
+    const [snapshot, model] = await Promise.all([loadSnapshot(snapshotPath), activeModel()]);
+    const stream = chatStream(snapshot, analysis, episode.language, messages, model);
 
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
@@ -49,8 +51,20 @@ export async function POST(request: Request, ctx: RouteContext<'/api/episodes/[i
           }
           const final = await stream.finalMessage();
           if (final.stop_reason === 'refusal') controller.enqueue(encoder.encode('\n\n_(No puedo responder a eso.)_'));
+          // Tokens de esta pregunta, para el informe de costes del panel.
+          await recordUsageMeta(usageId, {
+            input: final.usage.input_tokens,
+            output: final.usage.output_tokens,
+            cacheRead: final.usage.cache_read_input_tokens ?? 0,
+            cacheWrite: final.usage.cache_creation_input_tokens ?? 0,
+            model: final.model,
+          });
+          recordProviderOk('claude');
         } catch (err) {
           console.error('[chat]', err);
+          recordProviderError('claude', err);
+          // Si Claude no llegó a responder, la pregunta no cuenta para el cupo.
+          await refundUsage(usageId);
           controller.enqueue(encoder.encode('\n\n_(Se ha cortado la respuesta. Inténtalo de nuevo.)_'));
         } finally {
           controller.close();

@@ -42,14 +42,35 @@ function Segmented<T extends string>({
   );
 }
 
-export function NewEpisodeForm({ initialRepo, quota }: { initialRepo: string; quota: { remaining: number; limit: number } }) {
+/** Opciones que el administrador deja disponibles (Configuración del panel). */
+export interface AllowedOptions {
+  languages: Language[];
+  durations: Duration[];
+  styles: Style[];
+  changesEnabled: boolean;
+}
+
+const pick = <T,>(allowed: T[], preferred: T) => (allowed.includes(preferred) ? preferred : allowed[0]);
+
+export function NewEpisodeForm({
+  initialRepo,
+  quota,
+  allowed,
+  paused,
+}: {
+  initialRepo: string;
+  quota: { remaining: number; limit: number };
+  allowed: AllowedOptions;
+  /** Motivo por el que no se pueden crear podcasts ahora, o null. */
+  paused: string | null;
+}) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>('overview');
   const [repoUrl, setRepoUrl] = useState(initialRepo);
   const [ref, setRef] = useState('');
-  const [language, setLanguage] = useState<Language>('es');
-  const [duration, setDuration] = useState<Duration>('normal');
-  const [style, setStyle] = useState<Style>('divulgativo');
+  const [language, setLanguage] = useState<Language>(pick(allowed.languages, 'es'));
+  const [duration, setDuration] = useState<Duration>(pick(allowed.durations, 'normal'));
+  const [style, setStyle] = useState<Style>(pick(allowed.styles, 'divulgativo'));
   const [refs, setRefs] = useState<Refs | null>(null);
   const [baseRef, setBaseRef] = useState('');
   const [headRef, setHeadRef] = useState('');
@@ -118,13 +139,20 @@ export function NewEpisodeForm({ initialRepo, quota }: { initialRepo: string; qu
 
   return (
     <form onSubmit={submit} className="card space-y-7 p-6 sm:p-8">
-      <div className="grid gap-2 sm:grid-cols-2">
+      {paused && (
+        <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+          {paused}
+        </p>
+      )}
+      <div className={`grid gap-2 ${allowed.changesEnabled ? 'sm:grid-cols-2' : ''}`}>
         {(
           [
             { value: 'overview', title: '🎙️ Explicar el repositorio', text: 'Qué hace y cómo está construido.' },
             { value: 'changes', title: '📰 Novedades entre versiones', text: 'Qué ha cambiado de una versión a otra.' },
           ] as const
-        ).map((k) => (
+        )
+          .filter((k) => k.value === 'overview' || allowed.changesEnabled)
+          .map((k) => (
           <button
             type="button"
             key={k.value}
@@ -212,20 +240,20 @@ export function NewEpisodeForm({ initialRepo, quota }: { initialRepo: string; qu
           label="Idioma"
           value={language}
           onChange={setLanguage}
-          options={(Object.keys(LANGUAGES) as Language[]).map((l) => ({ value: l, label: LANGUAGES[l] }))}
+          options={allowed.languages.map((l) => ({ value: l, label: LANGUAGES[l] }))}
         />
         <Segmented
           label="Duración"
           value={duration}
           onChange={setDuration}
-          options={(Object.keys(DURATIONS) as Duration[]).map((d) => ({ value: d, label: DURATIONS[d].label }))}
+          options={allowed.durations.map((d) => ({ value: d, label: DURATIONS[d].label }))}
         />
       </div>
 
       <fieldset>
         <legend className="text-sm text-ink-300">Estilo</legend>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
-          {(Object.keys(STYLES) as Style[]).map((s) => (
+          {allowed.styles.map((s) => (
             <label
               key={s}
               className={`focus-within:ring-2 focus-within:ring-brand-400 cursor-pointer rounded-xl border p-3.5 transition ${
@@ -252,7 +280,7 @@ export function NewEpisodeForm({ initialRepo, quota }: { initialRepo: string; qu
           generado no gasta cupo.
         </p>
         <button
-          disabled={submitting || quota.remaining === 0}
+          disabled={submitting || quota.remaining === 0 || paused !== null}
           className="focus-ring brand-gradient w-full rounded-xl px-6 py-3 font-semibold text-white shadow-lg shadow-pink-500/25 disabled:opacity-50 sm:w-auto"
         >
           {submitting ? 'Preparando…' : 'Generar podcast'}

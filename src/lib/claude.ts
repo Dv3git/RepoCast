@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod/v4';
 import { env } from '@/lib/env';
+import { activeModel } from '@/lib/settings';
 import { cleanChapters } from '@/lib/chapters';
 import { cleanFlow } from '@/lib/flow';
 import { knownPaths, snapshotToPrompt, type Snapshot } from '@/lib/snapshot';
@@ -32,6 +33,8 @@ export interface TokenUsage {
   output: number;
   cacheRead: number;
   cacheWrite: number;
+  /** Modelo que respondió (se elige desde el panel de administración). */
+  model?: string;
 }
 
 function usageOf(u: Anthropic.Beta.BetaUsage): TokenUsage {
@@ -44,8 +47,8 @@ function usageOf(u: Anthropic.Beta.BetaUsage): TokenUsage {
 }
 
 /** Los modelos Opus/Sonnet 5.5 admiten el reintento automático en otro modelo si el primero se niega. */
-function fallbackParams() {
-  return /^claude-(opus|sonnet|fable)-/.test(env.claudeModel)
+function fallbackParams(model: string) {
+  return /^claude-(opus|sonnet|fable)-/.test(model)
     ? { betas: ['server-side-fallback-2026-07-01'] as Anthropic.Beta.AnthropicBeta[], fallbacks: 'default' as const }
     : {};
 }
@@ -66,10 +69,11 @@ async function structured<T>(opts: {
   schema: z.ZodType<T>;
   effort: 'low' | 'medium' | 'high';
 }): Promise<{ data: T; usage: TokenUsage }> {
+  const model = await activeModel();
   const stream = anthropic().beta.messages.stream({
-    model: env.claudeModel,
+    model,
     max_tokens: 32000,
-    ...fallbackParams(),
+    ...fallbackParams(model),
     output_config: { effort: opts.effort, format: betaZodOutputFormat(opts.schema) },
     system: opts.system,
     messages: [{ role: 'user', content: opts.user }],
@@ -78,7 +82,7 @@ async function structured<T>(opts: {
   if (message.stop_reason === 'refusal') throw new ClaudeRefusal('Claude no ha querido analizar este contenido.');
   if (message.stop_reason === 'max_tokens') throw new Error('La respuesta de Claude se cortó. Vuelve a intentarlo.');
   if (!message.parsed_output) throw new Error('Claude devolvió una respuesta con un formato inesperado.');
-  return { data: message.parsed_output as T, usage: usageOf(message.usage) };
+  return { data: message.parsed_output as T, usage: { ...usageOf(message.usage), model } };
 }
 
 // ---------- Análisis de un repositorio ----------
@@ -274,7 +278,8 @@ ${LANG_RULE[language]}`;
       ? `\n\nYour previous draft had ${best.count} words, but the target is ${words} (max ${Math.round(words * 1.1)}). Write it again at the right length.`
       : '';
     const res = await structured({ system, user: user + feedback, schema: ScriptSchema, effort: 'medium' });
-    for (const k of Object.keys(usage) as (keyof TokenUsage)[]) usage[k] += res.usage[k];
+    for (const k of ['input', 'output', 'cacheRead', 'cacheWrite'] as const) usage[k] += res.usage[k];
+    usage.model = res.usage.model;
 
     const turns: ScriptTurn[] = res.data.turns
       .map((t) => ({ speaker: t.speaker, text: t.text.replace(/[*_#`]/g, '').trim(), files: t.files }))
@@ -391,7 +396,7 @@ export interface ChatTurn {
   content: string;
 }
 
-export function chatStream(snapshot: Snapshot, analysis: Analysis, language: Language, history: ChatTurn[]) {
+export function chatStream(snapshot: Snapshot, analysis: Analysis, language: Language, history: ChatTurn[], model: string) {
   const system: Anthropic.Beta.BetaTextBlockParam[] = [
     {
       type: 'text',
@@ -412,9 +417,9 @@ ${snapshotToPrompt(snapshot)}`,
   ];
 
   return anthropic().beta.messages.stream({
-    model: env.claudeModel,
+    model,
     max_tokens: 4000,
-    ...fallbackParams(),
+    ...fallbackParams(model),
     output_config: { effort: 'low' },
     system,
     messages: history.map((m) => ({ role: m.role, content: m.content })),

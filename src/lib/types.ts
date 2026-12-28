@@ -213,6 +213,7 @@ export interface Episode {
   waveform: number[] | null;
   chapters: Chapter[] | null;
   featured: boolean;
+  hidden: boolean;
   plays: number;
   created_at: string;
   updated_at: string;

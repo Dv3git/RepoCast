@@ -1,12 +1,13 @@
 import 'server-only';
 import { getRepoMeta, parseRepoInput, resolveSha } from '@/lib/github';
 import { assertQuota, recordUsage } from '@/lib/quota';
+import { getSettings } from '@/lib/settings';
 import { db } from '@/lib/supabase/server';
 import type { Analysis, AnalysisExtras, Duration, Episode, Kind, Language, PublicEpisode, Style } from '@/lib/types';
 import { DURATIONS, LANGUAGES, STYLES } from '@/lib/types';
 
 const PUBLIC_COLUMNS =
-  'id, slug, user_id, kind, owner, repo, ref, sha, base_ref, base_sha, language, duration, style, status, status_detail, error, attempts, repo_meta, compare_stats, analysis_id, title, tagline, script, audio_path, audio_seconds, waveform, chapters, featured, plays, created_at, updated_at';
+  'id, slug, user_id, kind, owner, repo, ref, sha, base_ref, base_sha, language, duration, style, status, status_detail, error, attempts, repo_meta, compare_stats, analysis_id, title, tagline, script, audio_path, audio_seconds, waveform, chapters, featured, hidden, plays, created_at, updated_at';
 
 export function audioUrl(path: string | null) {
   if (!path) return null;
@@ -43,8 +44,14 @@ export function toPublic(e: Episode, viewerId: string | null = null): PublicEpis
   };
 }
 
-export async function getEpisodeBySlug(slug: string): Promise<Episode | null> {
-  const { data } = await db().from('episodes').select(PUBLIC_COLUMNS).eq('slug', slug).maybeSingle();
+/**
+ * Episodio por su slug. Los ocultos desde el panel no se devuelven, salvo que se pida
+ * expresamente (la página del episodio se los enseña a su autor y al equipo).
+ */
+export async function getEpisodeBySlug(slug: string, opts: { includeHidden?: boolean } = {}): Promise<Episode | null> {
+  let q = db().from('episodes').select(PUBLIC_COLUMNS).eq('slug', slug);
+  if (!opts.includeHidden) q = q.eq('hidden', false);
+  const { data } = await q.maybeSingle();
   return (data as Episode | null) ?? null;
 }
 
@@ -80,6 +87,7 @@ export async function listReadyEpisodes(limit = 12): Promise<Episode[]> {
     .from('episodes')
     .select(PUBLIC_COLUMNS)
     .eq('status', 'ready')
+    .eq('hidden', false)
     .order('featured', { ascending: false })
     .order('created_at', { ascending: false })
     .limit(limit);
@@ -121,6 +129,12 @@ export async function createEpisode(input: CreateInput, userId: string): Promise
   if (!(input.language in LANGUAGES) || !(input.duration in DURATIONS) || !(input.style in STYLES)) {
     throw new InputError('Opciones del podcast no válidas.');
   }
+  // Opciones que el administrador puede desactivar desde el panel.
+  const { options } = await getSettings();
+  if (!options.languages.includes(input.language)) throw new InputError('Ese idioma no está disponible ahora mismo.');
+  if (!options.durations.includes(input.duration)) throw new InputError('Esa duración no está disponible ahora mismo.');
+  if (!options.styles.includes(input.style)) throw new InputError('Ese estilo no está disponible ahora mismo.');
+  if (input.kind === 'changes' && !options.changesEnabled) throw new InputError('Los podcasts de novedades no están disponibles ahora mismo.');
   const parsed = parseRepoInput(input.repoUrl);
   if (!parsed) throw new InputError('Pega la URL de un repositorio de GitHub, por ejemplo https://github.com/vercel/swr');
 
@@ -152,7 +166,9 @@ export async function createEpisode(input: CreateInput, userId: string): Promise
   await assertQuota(userId, 'episode');
 
   const slug = slugFor(repo);
-  const { error } = await db().from('episodes').insert({
+  const { data: created, error } = await db()
+    .from('episodes')
+    .insert({
     slug,
     user_id: userId,
     kind: input.kind,
@@ -167,8 +183,10 @@ export async function createEpisode(input: CreateInput, userId: string): Promise
     style: input.style,
     repo_meta: meta,
     status: 'queued',
-  });
+    })
+    .select('id')
+    .single();
   if (error) throw new Error(`No pude crear el podcast: ${error.message}`);
-  await recordUsage(userId, 'episode');
+  await recordUsage(userId, 'episode', created.id);
   return { slug, reused: false };
 }

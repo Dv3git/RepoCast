@@ -2,6 +2,7 @@ import 'server-only';
 import { analyzeChanges, analyzeOverview, ClaudeRefusal, writeChapters, writeScript } from '@/lib/claude';
 import { ensureExtras } from '@/lib/extras';
 import { GitHubError } from '@/lib/github';
+import { providerOf, recordProviderError, recordProviderOk } from '@/lib/provider-status';
 import { buildChangesSnapshot, buildOverviewSnapshot, loadSnapshot, saveSnapshot } from '@/lib/snapshot';
 import { db } from '@/lib/supabase/server';
 import { TtsQuotaError, voiceScript } from '@/lib/tts';
@@ -204,9 +205,13 @@ export async function advanceEpisode(id: string): Promise<{ status: EpisodeStatu
     else if (e.status === 'analyzing') await stepAnalyze(e);
     else if (e.status === 'scripting') await stepScript(e);
     else if (e.status === 'voicing') await stepVoice(e);
+    if (e.status === 'analyzing' || e.status === 'scripting') recordProviderOk('claude');
+    if (e.status === 'voicing') recordProviderOk('gemini');
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Error desconocido';
     console.error(`[pipeline] ${e.slug} (${e.status}):`, err);
+    const provider = providerOf(err) ?? (e.status === 'voicing' ? 'gemini' : e.status === 'analyzing' || e.status === 'scripting' ? 'claude' : null);
+    if (provider) recordProviderError(provider, err);
     const attempts = e.attempts + 1;
     if (isPermanent(err) || attempts >= MAX_ATTEMPTS) {
       await update(e.id, { status: 'failed', error: message, attempts, locked_until: null });

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { getQuota } from '@/lib/quota';
+import { generationPausedReason, getQuota } from '@/lib/quota';
+import { getSettings } from '@/lib/settings';
 import { getCurrentUser } from '@/lib/supabase/server';
 import { NewEpisodeForm } from './NewEpisodeForm';
 
@@ -12,8 +13,9 @@ async function FormWithUser({ searchParams }: { searchParams: PageProps<'/nuevo'
   const initialRepo = typeof repo === 'string' ? repo : '';
   const user = await getCurrentUser();
   if (!user) redirect(`/entrar?next=${encodeURIComponent(`/nuevo${initialRepo ? `?repo=${initialRepo}` : ''}`)}`);
-  const quota = await getQuota(user.id, 'episode');
-  return <NewEpisodeForm initialRepo={initialRepo} quota={quota} />;
+  const [quota, settings, paused] = await Promise.all([getQuota(user.id, 'episode'), getSettings(), generationPausedReason()]);
+  const { languages, durations, styles, changesEnabled } = settings.options;
+  return <NewEpisodeForm initialRepo={initialRepo} quota={quota} allowed={{ languages, durations, styles, changesEnabled }} paused={paused} />;
 }
 
 export default function NewEpisodePage({ searchParams }: PageProps<'/nuevo'>) {
