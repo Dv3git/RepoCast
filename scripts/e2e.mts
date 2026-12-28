@@ -125,6 +125,18 @@ try {
   log('📸 16-guia.png');
   await guide.close();
 
+  // 7c. Al salir del episodio con un enlace, el audio se para (Next 16 conserva la página oculta)
+  await page.click('[aria-label="Reproducir"]');
+  await page.waitForTimeout(1500);
+  await page.click('header a:has-text("Explorar")');
+  await page.waitForURL(/\/explorar/);
+  await page.waitForTimeout(1000);
+  const stillPlaying = await page.evaluate(() => [...document.querySelectorAll('audio')].some((a) => !a.paused));
+  if (stillPlaying) throw new Error('el audio sigue sonando después de salir del episodio');
+  log('✅ al salir del episodio, el audio se para');
+  await page.goBack();
+  await page.waitForSelector('[aria-label="Reproducir"]');
+
   // 8. Página pública sin sesión, embed y badge
   const anon = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
   const anonPage = await anon.newPage();

@@ -421,7 +421,7 @@ La **prueba E2E** ([scripts/e2e.mts](scripts/e2e.mts)) usa Playwright con el Chr
 2. Login con la cuenta demo.
 3. Creación de un podcast y espera a que se genere.
 4. Reproducción, visita guiada, pregunta al chat y pestaña de compartir.
-5. Capítulos, diagrama de flujo, una nota guardada, descarga de la guía en Markdown (con la nota) y guía imprimible.
+5. Capítulos, diagrama de flujo, una nota guardada, descarga de la guía en Markdown (con la nota) y guía imprimible. Después comprueba que, al salir del episodio con un enlace, el audio se para.
 6. Página pública sin sesión, reproductor embebido e insignia.
 7. Mis podcasts, explorar y vista móvil.
 

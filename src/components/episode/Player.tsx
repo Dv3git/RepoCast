@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { formatTime } from '@/lib/format';
 
 export interface PlayerHandle {
@@ -59,6 +59,14 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player(
     const a = audio.current;
     if (a) a.playbackRate = speed;
   }, [speed]);
+
+  // Next 16 (Cache Components) no desmonta la página al navegar: la oculta con <Activity>
+  // y el <audio> sigue en el documento. Al ocultarse se ejecuta esta limpieza y se pausa;
+  // al volver, el episodio sigue en el mismo segundo.
+  useLayoutEffect(() => {
+    const a = audio.current;
+    return () => a?.pause();
+  }, []);
 
   function toggle() {
     const a = audio.current;
