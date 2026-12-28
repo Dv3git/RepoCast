@@ -395,7 +395,7 @@ Todas las listas se exportan a **CSV** preparado para Excel en español (`;`, co
 ## 10. Tests y calidad
 
 ```bash
-npm test          # 104 tests de Vitest
+npm test          # 107 tests de Vitest
 npm run typecheck # TypeScript estricto
 npm run lint      # ESLint (reglas de Next.js y React Hooks)
 npm run e2e       # Prueba E2E en Chrome contra http://localhost:3000
