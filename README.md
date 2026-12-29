@@ -13,7 +13,7 @@ RepoCast lee el código de un repositorio público y lo convierte en un **progra
 | 🌐 Aplicación desplegada | **https://repocast.82-223-202-30.sslip.io** |
 | 💻 Repositorio | [github.com/Dv3git/RepoCast](https://github.com/Dv3git/RepoCast) |
 | 📊 Presentación | [docs/RepoCast-presentacion.pptx](docs/RepoCast-presentacion.pptx) |
-| 🎬 Vídeo explicativo | _TODO: URL de YouTube o Drive_ · [guion](docs/guion-video.md) |
+| 🎬 Vídeo explicativo | **[youtu.be/OA4lhU44qxo](https://youtu.be/OA4lhU44qxo)** (10 min) · [guion](docs/guion-video.md) |
 | 👤 Usuario de prueba | `demo@repocast.app` · contraseña `RepoCast-demo-2026` |
 | 🛠️ Panel de administración | [/admin](https://repocast.82-223-202-30.sslip.io/admin): la cuenta demo entra como **auditor** (todo visible, en modo lectura) |
 

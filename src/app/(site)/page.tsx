@@ -53,9 +53,6 @@ export default function Home() {
   return (
     <>
       <section className="mx-auto flex max-w-6xl flex-col items-center px-4 pt-20 pb-16 text-center sm:pt-28">
-        <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-ink-700 bg-ink-900/70 px-3 py-1 text-xs text-ink-300">
-          <span className="onair-dot h-2 w-2 rounded-full bg-onair" /> En el aire: tu repositorio favorito
-        </p>
         <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
           Escucha cualquier repositorio de <span className="text-gradient">GitHub</span> como si fuera un podcast
         </h1>

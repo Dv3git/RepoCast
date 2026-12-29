@@ -19,3 +19,7 @@ Thumbs.db
 
 # Documentos personales del máster (llevan datos personales)
 PAC_*.pdf
+
+# Grabaciones del vídeo
+*.mp4
+*.mkv
